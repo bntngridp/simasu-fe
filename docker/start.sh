@@ -8,7 +8,15 @@ if [ "$1" = "apache2-foreground" ]; then
         gosu www-data touch "$DB_DATABASE"
     fi
 
-    gosu www-data php artisan migrate --force --no-interaction
+    attempt=1
+    until gosu www-data php artisan migrate --force --no-interaction; do
+        if [ "$attempt" -ge 10 ]; then
+            echo "Database migration failed after ${attempt} attempts." >&2
+            exit 1
+        fi
+        attempt=$((attempt + 1))
+        sleep 2
+    done
 fi
 
 exec docker-php-entrypoint "$@"
