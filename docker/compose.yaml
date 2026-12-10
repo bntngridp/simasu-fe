@@ -1,28 +1,16 @@
 name: simasu-uas
 
 services:
-  frontend:
-    build:
-      context: ..
+  postgres:
+    image: postgres:16-alpine
     environment:
-      APP_ENV: production
-      APP_DEBUG: "false"
-      APP_URL: http://localhost
-      APP_KEY: ${APP_KEY:?Set APP_KEY in the local Compose environment}
-      API_BASE_URL: http://backend:5001
-      DB_CONNECTION: sqlite
-      DB_DATABASE: /data/database.sqlite
-      SESSION_DRIVER: database
-      LOG_CHANNEL: stderr
-    ports:
-      - "127.0.0.1:80:80"
+      POSTGRES_DB: ${POSTGRES_DB:-simasu}
+      POSTGRES_USER: ${POSTGRES_USER:-simasu}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the local Compose environment}
     volumes:
-      - frontend_data:/data
-    depends_on:
-      backend:
-        condition: service_healthy
+      - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1/up"]
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 5s
       timeout: 3s
       retries: 12
@@ -33,7 +21,12 @@ services:
       context: ../../simasu-be
     environment:
       HOST: 0.0.0.0
-      SQLITE_PATH: /data/simasu.db
+      DB_DIALECT: postgres
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: ${POSTGRES_DB:-simasu}
+      DB_USER: ${POSTGRES_USER:-simasu}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the local Compose environment}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in the local Compose environment}
       SEED_ADMIN_ENABLED: ${SEED_ADMIN_ENABLED:-false}
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-}
@@ -42,6 +35,9 @@ services:
       - "127.0.0.1:5001:5001"
     volumes:
       - backend_data:/data
+    depends_on:
+      postgres:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5001/apispec_1.json').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 5s
@@ -49,6 +45,37 @@ services:
       retries: 12
       start_period: 5s
 
+  frontend:
+    build:
+      context: ..
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: http://localhost
+      APP_KEY: ${APP_KEY:?Set APP_KEY in the local Compose environment}
+      API_BASE_URL: http://backend:5001
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_DATABASE: ${POSTGRES_DB:-simasu}
+      DB_USERNAME: ${POSTGRES_USER:-simasu}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the local Compose environment}
+      SESSION_DRIVER: database
+      LOG_CHANNEL: stderr
+    ports:
+      - "127.0.0.1:80:80"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1/up"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+
 volumes:
-  frontend_data:
+  postgres_data:
   backend_data:
