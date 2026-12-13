@@ -2,7 +2,7 @@ name: simasu-uas
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: ${POSTGRES_IMAGE:-bntngridp/simasu-db:16-alpine}
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-simasu}
       POSTGRES_USER: ${POSTGRES_USER:-simasu}
